@@ -1,0 +1,49 @@
+[workspace]
+name = "jspreadsheet-ce"
+description = "Jspreadsheet CE fork - pixi tasks for install, lint and test"
+channels = ["conda-forge"]
+platforms = ["linux-64", "osx-arm64"]
+
+# Node is pinned to the 24.22 line, the line apps/frontend, apps/apollo and the primer3 plugin
+# pin. The [dependencies] table is written by `pixi add`.
+
+[tasks]
+# `pixi run -m apps/jspreadsheet-ce/pixi.toml install` from the monorepo root.
+install = { cmd = "npm ci --no-fund --no-audit", description = "Install the npm dependencies exactly as package-lock.json records them" }
+
+# `pixi run -m apps/jspreadsheet-ce/pixi.toml lint [paths...]`
+# scripts/lint.sh states what it checks. LINT_CHECK_ONLY=1 makes it write no source file.
+lint = { cmd = "bash scripts/lint.sh", description = "ESLint (eslint.config.mjs) over this repository, or over the paths given, relative to it; fixes what it can unless LINT_CHECK_ONLY=1; needs the install task first" }
+
+# `pixi run -m apps/jspreadsheet-ce/pixi.toml test [mocha arguments...]`
+# The mocha suite under test/ reads the committed dist/, so it checks the built files and builds
+# nothing. `npm test` builds first, which rewrites source files and dist/.
+# The guards over this repository are walkers that live in the monorepo's scripts/curatorium_assistant
+# and run in the walker suite (`pixi run test-walkers` at the monorepo root), never here.
+test = { cmd = """bash -c '[[ ${TMPDIR-} == *[![:space:]]* ]] || unset TMPDIR; if [ ! -x node_modules/.bin/mocha ]; then echo "test task: node_modules/.bin/mocha is missing; run: pixi run install" >&2; exit 69; fi; LOG="$(compgen -G "${TMPDIR:?TMPDIR must be set}/curatorium-test-log.*" >/dev/null && find "$TMPDIR"/curatorium-test-log.* -maxdepth 0 -type f -mmin +1440 -delete >&2; mktemp "$TMPDIR/curatorium-test-log.XXXXXX")"; if [ -z "$LOG" ]; then echo "test task: mktemp produced no path; refusing to run without a log" >&2; exit 70; fi; node_modules/.bin/mocha --recursive --require=mocha.config.js --slow 0 "$@" > "$LOG" 2>&1; rc=$?; grep -E "^ +[0-9]+ (passing|failing|pending)|^ +[0-9]+[)] " "$LOG"; echo "Full log: $LOG"; exit $rc' _""", description = "[unit] mocha over test/ against the committed dist/, with every test's duration and a per-run log; extra arguments go to mocha; needs the install task first" }
+
+[dependencies]
+nodejs = ">=24.22,<24.23"
+
+# --- BEGIN GENERATED pycache redirect: edit scripts/pycache_prefix.sh, never these lines ---
+# CPython writes __pycache__ directories and .pyc files beside the source it imports, and
+# this checkout is SHARED between accounts, so bytecode compiled by one account lands in
+# another account's tree, owned by whichever account imported the module first. No single
+# command is the cause: every import from inside the checkout writes bytecode beside the
+# source. The criterion is that the checkout is shared, never what storage carries it.
+#
+# The path lives in one place per repository - the activation script named in the table
+# below - and never in a manifest. Pixi sources that script before it applies the table
+# beneath this comment, so that table expands what the script exported; when the script
+# did not run, the expansion refuses and the task never starts, instead of the cache
+# falling back beside the source in silence.
+#
+# This block is generated. Edit scripts/pycache_prefix.sh for the path, or
+# scripts/admin/pycache_activation.py in the Curatorium monorepo for these lines, then run
+# that generator. Never edit this block in place.
+[target.unix.activation.env]
+PYTHONPYCACHEPREFIX = "${CURATORIUM_PYCACHE_PREFIX:?the pycache activation script did not run for this workspace}"
+
+[activation]
+scripts = ["scripts/pycache_prefix.sh"]
+# --- END GENERATED pycache redirect ---

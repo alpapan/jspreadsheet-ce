@@ -1,4 +1,4 @@
 .idea
-/package-lock.json
+.pixi/
 node_modules
 /vue/package-lock.json

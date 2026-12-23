@@ -1,6 +1,9 @@
 .idea
 .gitignore
 .gitattributes
+/scripts/
+/pixi.toml
+/pixi.lock
 docs
 public
 /react/
